@@ -50,3 +50,7 @@ yarn.lock
 
 # mcp
 .serena
+
+# openspec
+.agent/
+openspec/
