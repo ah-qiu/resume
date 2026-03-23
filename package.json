@@ -41,6 +41,7 @@
     "katex": "^0.16.21",
     "lodash-es": "^4.17.21",
     "mime": "^4.0.7",
+    "msedge-tts": "^2.0.4",
     "negotiator": "^0.6.3",
     "next": "^15.5.2",
     "rc-textarea": "^1.5.3",

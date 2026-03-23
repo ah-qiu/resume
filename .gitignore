@@ -17,7 +17,8 @@
 
 # misc
 .DS_Store
-.vscode
+.vscode/
+.cursor/
 *.pem
 
 # debug
@@ -49,5 +50,3 @@ yarn.lock
 
 # mcp
 .serena
-# pmpm
-pnpm-lock.yaml

@@ -3,14 +3,15 @@ import type { FC } from 'react'
 import type { FeedbackFunc } from '../type'
 import type { ChatItem, MessageRating, VisionFile } from '@/types/app'
 import type { Emoji } from '@/types/tools'
-import { HandThumbDownIcon, HandThumbUpIcon } from '@heroicons/react/24/outline'
-import React from 'react'
+import { HandThumbDownIcon, HandThumbUpIcon, SpeakerWaveIcon } from '@heroicons/react/24/outline'
+import React, { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouter } from 'next/navigation'
 import Button from '@/app/components/base/button'
 import StreamdownMarkdown from '@/app/components/base/streamdown-markdown'
 import Tooltip from '@/app/components/base/tooltip'
 import { randomString } from '@/utils/string'
+import { useTTS } from '@/hooks/use-tts'
 import ImageGallery from '../../base/image-gallery'
 import LoadingAnim from '../loading-anim'
 import s from '../style.module.css'
@@ -73,6 +74,10 @@ interface IAnswerProps {
   isResponding?: boolean
   allToolIcons?: Record<string, string | Emoji>
   suggestionClick?: (suggestion: string) => void
+  /** 语音回复是否开启 */
+  voiceEnabled?: boolean
+  /** 是否是最后一条 AI 回复 */
+  isLastAnswer?: boolean
 }
 
 // The component needs to maintain its own state to control whether to display input component
@@ -83,12 +88,45 @@ const Answer: FC<IAnswerProps> = ({
   isResponding,
   allToolIcons,
   suggestionClick = () => { },
+  voiceEnabled = true,
+  isLastAnswer = false,
 }) => {
   const { id, content, feedback, agent_thoughts, workflowProcess, suggestedQuestions = [] } = item
   const isAgentMode = !!agent_thoughts && agent_thoughts.length > 0
 
   const { t } = useTranslation()
   const router = useRouter()
+  const { status: ttsStatus, play: ttsPlay, pause: ttsPause, resume: ttsResume, stop: ttsStop } = useTTS()
+
+  // 自动播放：当这条是最后一条回复、且回复结束、且全局语音开关打开时自动读出来
+  const prevRespondingRef = useRef(isResponding)
+  useEffect(() => {
+    // 检测从“正在回复”变为“回复完成”
+    if (prevRespondingRef.current && !isResponding && isLastAnswer && voiceEnabled && content) {
+      // 取纯文本内容（剥离 markdown）供 TTS 读
+      const plainText = content.replace(/[#*`>\-\[\]()!|]/g, '').trim()
+      if (plainText.length > 0) {
+        ttsPlay(plainText)
+      }
+    }
+    prevRespondingRef.current = isResponding
+  }, [isResponding])
+
+  // 手动播放/暂停切换
+  const handleTTSToggle = () => {
+    if (ttsStatus === 'playing') {
+      ttsPause()
+    }
+    else if (ttsStatus === 'paused') {
+      ttsResume()
+    }
+    else {
+      const plainText = content.replace(/[#*`>\-\[\]()!|]/g, '').trim()
+      if (plainText.length > 0) {
+        ttsPlay(plainText)
+      }
+    }
+  }
 
   const tryParseJobMatchingData = (content: string): JobMatchingData | JobMatchingData[] | null => {
     try {
@@ -199,6 +237,24 @@ const Answer: FC<IAnswerProps> = ({
 
     return (
       <div className={`${s.itemOperation} flex gap-2`}>
+        {/* 语音播放按钮 */}
+        {content && !isResponding && (
+          <Tooltip selector={`tts-toggle-${randomString(16)}`} content={
+            ttsStatus === 'playing' ? '暂停语音' : ttsStatus === 'paused' ? '继续播放' : ttsStatus === 'loading' ? '合成中...' : '播放语音'
+          }>
+            {OperationBtn({
+              innerContent: (
+                <IconWrapper>
+                  {ttsStatus === 'loading'
+                    ? <LoadingAnim type="text" />
+                    : <SpeakerWaveIcon className={`w-4 h-4 ${ttsStatus === 'playing' ? 'text-blue-600' : ttsStatus === 'paused' ? 'text-orange-500' : ''}`} />}
+                </IconWrapper>
+              ),
+              onClick: handleTTSToggle,
+              className: ttsStatus === 'playing' ? 'ring-2 ring-blue-200' : '',
+            })}
+          </Tooltip>
+        )}
         {userOperation()}
       </div>
     )

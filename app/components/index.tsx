@@ -1,6 +1,6 @@
 'use client'
 import type { FC } from 'react'
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import produce, { setAutoFreeze } from 'immer'
 import { useBoolean, useGetState } from 'ahooks'
@@ -49,6 +49,22 @@ const Main: FC<IMainProps> = () => {
     transfer_methods: [TransferMethod.local_file],
   })
   const [fileConfig, setFileConfig] = useState<FileUpload | undefined>()
+
+  // 语音回复全局开关，默认开启，持久化到 localStorage
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('voiceEnabled')
+      return saved !== null ? saved === 'true' : true
+    }
+    return true
+  })
+  const handleToggleVoice = useCallback(() => {
+    setVoiceEnabled((prev) => {
+      const next = !prev
+      localStorage.setItem('voiceEnabled', String(next))
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     if (APP_INFO?.title) { document.title = APP_INFO.title }
@@ -666,6 +682,8 @@ const Main: FC<IMainProps> = () => {
         isMobile={isMobile}
         onShowSideBar={showSidebar}
         onCreateNewChat={() => handleConversationIdChange('-1')}
+        voiceEnabled={voiceEnabled}
+        onToggleVoice={handleToggleVoice}
       />
       <div className="flex flex-1 overflow-hidden">
         {/* sidebar */}
@@ -702,6 +720,7 @@ const Main: FC<IMainProps> = () => {
                   checkCanSend={checkCanSend}
                   visionConfig={visionConfig}
                   fileConfig={fileConfig}
+                  voiceEnabled={voiceEnabled}
                 />
               </div>)
           }

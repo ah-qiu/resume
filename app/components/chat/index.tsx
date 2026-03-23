@@ -37,6 +37,8 @@ export interface IChatProps {
   controlClearQuery?: number
   visionConfig?: VisionSettings
   fileConfig?: FileUpload
+  /** 语音回复是否开启 */
+  voiceEnabled?: boolean
 }
 
 const Chat: FC<IChatProps> = ({
@@ -51,6 +53,7 @@ const Chat: FC<IChatProps> = ({
   controlClearQuery,
   visionConfig,
   fileConfig,
+  voiceEnabled = true,
 }) => {
   const { t } = useTranslation()
   const { notify } = Toast
@@ -177,6 +180,8 @@ const Chat: FC<IChatProps> = ({
               onFeedback={onFeedback}
               isResponding={isResponding && isLast}
               suggestionClick={suggestionClick}
+              voiceEnabled={voiceEnabled}
+              isLastAnswer={isLast}
             />
           }
           return (
