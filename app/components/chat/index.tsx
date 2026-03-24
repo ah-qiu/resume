@@ -3,6 +3,8 @@ import type { FC } from 'react'
 import React, { useEffect, useRef } from 'react'
 import cn from 'classnames'
 import { useTranslation } from 'react-i18next'
+import { MicrophoneIcon } from '@heroicons/react/24/outline'
+import { AudioRecorder } from '@/app/utils/audio-recorder'
 import Textarea from 'rc-textarea'
 import s from './style.module.css'
 import Answer from './answer'
@@ -62,6 +64,58 @@ const Chat: FC<IChatProps> = ({
 
   const [query, setQuery] = React.useState('')
   const queryRef = useRef('')
+  const [isListening, setIsListening] = React.useState(false)
+  const audioRecorderRef = useRef<AudioRecorder | null>(null)
+
+  const toggleListening = async () => {
+    if (isListening) {
+      setIsListening(false)
+      if (audioRecorderRef.current) {
+        try {
+          const audioBlob = await audioRecorderRef.current.stop()
+
+          // 通知用户正在识别
+          notify({ type: 'info', message: '正在识别语音中...', duration: 2000 })
+
+          const response = await fetch('/api/stt', {
+            method: 'POST',
+            body: audioBlob,
+            headers: {
+              'Content-Type': 'audio/wav',
+            },
+          })
+          console.log('STT API response:', response)
+
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            throw new Error(data.error || '语音识别失败')
+          }
+
+          const result = await response.json()
+          if (result.text) {
+            const newQuery = queryRef.current + (queryRef.current ? ' ' : '') + result.text
+            setQuery(newQuery)
+            queryRef.current = newQuery
+          }
+        } catch (e: any) {
+          console.error('STT API error:', e)
+          notify({ type: 'error', message: e.message || '语音识别失败' })
+        }
+      }
+    } else {
+      if (!audioRecorderRef.current) {
+        audioRecorderRef.current = new AudioRecorder()
+      }
+      try {
+        await audioRecorderRef.current.start()
+        setIsListening(true)
+      } catch (e) {
+        console.error('Failed to start microphone:', e)
+        notify({ type: 'error', message: '无法获取麦克风权限' })
+        setIsListening(false)
+      }
+    }
+  }
 
   const handleContentChange = (e: any) => {
     const value = e.target.value
@@ -246,6 +300,21 @@ const Chat: FC<IChatProps> = ({
               />
               <div className="absolute bottom-2 right-6 flex items-center h-8">
                 <div className={`${s.count} mr-3 h-5 leading-5 text-sm bg-gray-50 text-gray-500 px-2 rounded`}>{query.trim().length}</div>
+                <Tooltip
+                  selector='voice-tip'
+                  htmlContent={
+                    <div>
+                      {isListening ? '🛑 停止录音' : '🎤 点击说话'}
+                    </div>
+                  }
+                >
+                  <div
+                    className={cn('mr-2 w-8 h-8 cursor-pointer rounded-md flex items-center justify-center transition-colors', isListening ? 'bg-blue-100 text-blue-600' : 'text-gray-500 hover:bg-gray-100')}
+                    onClick={toggleListening}
+                  >
+                    <MicrophoneIcon className="w-5 h-5" />
+                  </div>
+                </Tooltip>
                 <Tooltip
                   selector='send-tip'
                   htmlContent={
